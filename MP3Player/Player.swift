@@ -733,15 +733,16 @@ final class Player {
         easeTarget = target
         easeTimer?.invalidate()
         guard abs(target - songGain) > 0.005 else { return }
-        easeTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] t in
-            MainActor.assumeIsolated {
-                guard let self else { t.invalidate(); return }
-                let d = easeTarget - songGain
-                if abs(d) <= 0.02 { songGain = easeTarget } else { songGain += (d > 0 ? 1 : -1) * max(0.02, abs(d) / 6) }
-                applyVolume()
-                if songGain == easeTarget { t.invalidate() }
-            }
+        easeTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.easeStep() }
         }
+    }
+
+    private func easeStep() {
+        let d = easeTarget - songGain
+        if abs(d) <= 0.02 { songGain = easeTarget } else { songGain += (d > 0 ? 1 : -1) * max(0.02, abs(d) / 6) }
+        applyVolume()
+        if songGain == easeTarget { easeTimer?.invalidate(); easeTimer = nil }
     }
 
     // MARK: crossfade
