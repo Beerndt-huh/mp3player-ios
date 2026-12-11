@@ -34,9 +34,15 @@ jobs:
 
       - name: Build for the simulator
         run: |
-          set -o pipefail
-          xcodebuild -project MP3Player.xcodeproj -scheme MP3Player -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -n 80
+          # the whole log is long: show the compiler's errors and warnings, then the end
+          if ! xcodebuild -project MP3Player.xcodeproj -scheme MP3Player -configuration Debug \
+               -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > build.log 2>&1; then
+            grep -E "(error|warning): " build.log | sort -u
+            tail -n 30 build.log
+            exit 1
+          fi
+          grep -E "warning: " build.log | grep -v appintents | sort -u || true
+          tail -n 3 build.log
 
       - name: Core tests on macOS too (Apple's Foundation)
         working-directory: Core

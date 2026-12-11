@@ -104,7 +104,7 @@ final class Player {
     private let pitch = AVAudioUnitTimePitch()
     private let eq = AVAudioUnitEQ(numberOfBands: Player.eqCenters.count + 1)
     private let decks = [Deck(bus: 0), Deck(bus: 1)]
-    private var active: Deck
+    private lazy var active: Deck = decks[0]
     private var serial = 0
 
     private var items: [Item] = []
@@ -154,7 +154,6 @@ final class Player {
     private var settings: SoundSettings { sound?.settings ?? SoundSettings() }
 
     init() {
-        active = decks[0]
         for d in decks { engine.attach(d.node) }
         engine.attach(mix)
         engine.attach(pitch)
@@ -185,8 +184,8 @@ final class Player {
         var o: [String: Any] = [
             "id": currentId ?? "", "playing": playing, "pos": positionMs, "dur": durationMs,
             "shuffle": shuffle, "repeat": repeatMode, "speed": speed, "sleepAt": sleepAt, "sleepSong": sleepSong,
-            "ab": abB < 0 ? NSNull() as Any : ["id": abId, "a": abA, "b": abB] as [String: Any],
         ]
+        if abB >= 0 { o["ab"] = ["id": abId, "a": abA, "b": abB] as [String: Any] } else { o["ab"] = NSNull() }
         if withQueue {
             let pos = Dictionary(uniqueKeysWithValues: items.enumerated().map { ($1.uid, $0) })
             o["queue"] = [
@@ -748,7 +747,7 @@ final class Player {
     // MARK: crossfade
 
     private func fadeVolumes(_ p: Double) -> (out: Float, in: Float) {
-        sound?.fadeVolumes(p) ?? (Float(cos(p * .pi / 2)), Float(sin(p * .pi / 2)))
+        sound?.fadeVolumes(p) ?? (out: Float(cos(p * .pi / 2)), in: Float(sin(p * .pi / 2)))
     }
 
     private func fadeProgress(_ f: Fade) -> Double {
