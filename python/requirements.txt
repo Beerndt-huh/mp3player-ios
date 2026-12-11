@@ -1,0 +1,10 @@
+# The downloader's Python packages, bundled into the app (all pure Python; installed with --no-deps by
+# scripts/fetch-python.sh). Pinned: a new yt-dlp release means a new app build (.github/workflows/ytdlp-watch.yml
+# opens an issue when one comes out).
+yt-dlp==2026.12.6
+# the JavaScript yt-dlp runs to answer YouTube's challenges
+yt-dlp-ejs==0.9.0
+# runs that JavaScript in Apple's WebKit (iOS cannot start Deno or Node)
+yt-dlp-apple-webkit-jsi==0.1.1
+# certificates for HTTPS (the bundled OpenSSL does not see the iOS trust store)
+certifi==2026.11.20

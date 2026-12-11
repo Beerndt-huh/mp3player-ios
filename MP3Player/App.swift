@@ -18,7 +18,10 @@ struct MP3PlayerApp: App {
         WindowGroup {
             PageView()
                 .ignoresSafeArea()
-                .onOpenURL { AppModel.shared.importer.opened($0) }
+                .onOpenURL { url in
+                    // mp3player://youtube?url=… is the downloader's proof of concept; anything else is a file
+                    if !YouTubeDL.open(url) { AppModel.shared.importer.opened(url) }
+                }
         }
         .onChange(of: phase) { _, p in
             let m = AppModel.shared
