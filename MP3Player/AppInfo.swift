@@ -11,7 +11,7 @@ final class AppInfo {
     init(bridge: Bridge) {
         self.bridge = bridge
         CrashNote.install()
-        bridge.on("theme") { [unowned self] _ in
+        bridge.on("theme") { [unowned bridge] _ in
             // iOS has no wallpaper colours: only whether the system is dark (BRIDGE.md, theme())
             json(["dark": bridge.page?.traitCollection.userInterfaceStyle != .light])
         }
