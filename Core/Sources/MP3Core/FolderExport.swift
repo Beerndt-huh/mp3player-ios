@@ -10,7 +10,7 @@ public enum FolderExport {
     public typealias Listener = (_ done: Int, _ total: Int, _ name: String) -> Void
 
     /// A named list of songs (file names) that becomes one folder.
-    public struct Group {
+    public struct Group: Sendable {
         public let name: String
         public let files: [String]
 

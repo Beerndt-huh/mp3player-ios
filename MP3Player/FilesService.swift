@@ -59,7 +59,7 @@ final class FilesService: NSObject, UIDocumentPickerDelegate {
         b.on("createBackup") { [unowned self] a in createBackup(a.bool(0)); return nil }
         b.on("pickBackup") { [unowned self] _ in
             pick(.backupOpen, FilesService.opener([.zip], copy: true)) { [unowned self] in
-                backupError("No file manager found", BridgeError(message: "no page"))
+                self.backupError("No file manager found", BridgeError(message: "no page"))
             }
             return nil
         }
@@ -67,7 +67,7 @@ final class FilesService: NSObject, UIDocumentPickerDelegate {
         b.on("getAutoBackup") { [unowned self] _ in json(autoBackup.info()) }
         b.on("chooseAutoBackupFolder") { [unowned self] _ in
             pick(.autoBackupFolder, FilesService.opener([.folder], copy: false)) { [unowned self] in
-                backupError("No file manager found", BridgeError(message: "no page"))
+                self.backupError("No file manager found", BridgeError(message: "no page"))
             }
             return nil
         }
@@ -80,7 +80,7 @@ final class FilesService: NSObject, UIDocumentPickerDelegate {
         b.on("getMusicFolders") { [unowned self] _ in json(autoImport.json { FilesService.folderOK($0) }) }
         b.on("addMusicFolder") { [unowned self] _ in
             pick(.musicFolder, FilesService.opener([.folder], copy: false)) { [unowned self] in
-                bridge.call("__autoImportDone", ["error": "No file manager found to pick a folder"])
+                self.bridge.call("__autoImportDone", ["error": "No file manager found to pick a folder"])
             }
             return nil
         }
@@ -102,7 +102,7 @@ final class FilesService: NSObject, UIDocumentPickerDelegate {
                 return nil
             }
             pick(.exportFolder(groups), FilesService.opener([.folder], copy: false)) { [unowned self] in
-                bridge.call("__nativeExportDone", 0, 0, 0, 0, "nopicker")
+                self.bridge.call("__nativeExportDone", 0, 0, 0, 0, "nopicker")
             }
             return nil
         }
@@ -113,7 +113,7 @@ final class FilesService: NSObject, UIDocumentPickerDelegate {
         }
         b.on("importM3u") { [unowned self] _ in
             pick(.m3uOpen, FilesService.opener(FilesService.playlistTypes, copy: true)) { [unowned self] in
-                bridge.call("__m3u", ["type": "error", "error": "No file manager found"])
+                self.bridge.call("__m3u", ["type": "error", "error": "No file manager found"])
             }
             return nil
         }

@@ -45,7 +45,7 @@ public final class Scrobbler: @unchecked Sendable {
     private static let LB_BATCH = 100, LFM_BATCH = 50
 
     /// A listen: what played and when it started (unix seconds).
-    public struct Listen {
+    public struct Listen: Sendable {
         public let artist, track, album, albumArtist: String
         public let trackNo: Int
         public let durationMs, startedAt: Int
