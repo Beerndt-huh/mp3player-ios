@@ -5,7 +5,8 @@ the Android app (`index.html`, from the Android repo as the submodule `vendor/mp
 written in Swift: playback, the library, tags and covers. The plan: `vendor/mp3player/docs/IOS_PORT_PLAN.md`. The
 contract between the page and the app: `vendor/mp3player/docs/BRIDGE.md`.
 
-Work in progress: phase 1 (import, browse, play in the background). There's no downloader on iOS (see the plan).
+Work in progress: phases 1 (import, browse, play in the background) and 2 (the audio engine: gapless, speed,
+equalizer, crossfade, normalisation, skip silence, A–B repeat, sleep timer). There's no downloader on iOS (see the plan).
 
 ## Layout
 

@@ -13,6 +13,34 @@ public struct Mp3Info {
     public var ms = 0
     public var vbr = false
 
+    // Gapless playback (iOS only, not in Mp3Info.java): from the Xing / Info header and the LAME tag after it.
+    // MP3 encoders put silence before the music (encoder delay) and after it (padding, to fill the last frame), and
+    // the decoder adds its own delay of DECODER_DELAY samples. All counts are samples per channel.
+    /// Frames of audio from the Xing / Info header (the header frame itself not counted); 0 = no such header.
+    public var frames = 0
+    /// Samples per channel in one frame: 1152 (MPEG-1) or 576 (MPEG-2 / 2.5); 0 = not an MP3.
+    public var samplesPerFrame = 0
+    /// A LAME tag ("LAME", "Lavc" or "Lavf" after the Xing / Info header) gave encoderDelay and encoderPadding.
+    public var hasGapless = false
+    /// Encoder delay and padding from the LAME tag (12 bits each); 0 without one.
+    public var encoderDelay = 0
+    public var encoderPadding = 0
+
+    /// The usual decoder delay of MP3 decoders (the synthesis filter bank), on top of the encoder delay.
+    public static let DECODER_DELAY = 529
+
+    /// All samples the decoder puts out: frames × samplesPerFrame (0 when the frame count is unknown).
+    public var totalSamples: Int { frames * samplesPerFrame }
+    /// Samples to drop at the start of the decoded audio: encoderDelay + 529 (0 without a LAME tag).
+    public var trimStart: Int { hasGapless ? encoderDelay + Mp3Info.DECODER_DELAY : 0 }
+    /// Samples to drop at the end of the decoded audio: encoderPadding − 529, at least 0 (0 without a LAME tag).
+    public var trimEnd: Int { hasGapless ? max(0, encoderPadding - Mp3Info.DECODER_DELAY) : 0 }
+    /// The music without delay and padding: totalSamples − encoderDelay − encoderPadding; 0 when unknown (no LAME
+    /// tag or no frame count).
+    public var playableSamples: Int {
+        hasGapless && frames > 0 ? max(0, totalSamples - encoderDelay - encoderPadding) : 0
+    }
+
     private static let BR_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
     private static let BR_V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]
     private static let SR: [[Int]?] = [[11025, 12000, 8000], nil, [22050, 24000, 16000], [44100, 48000, 32000]]
@@ -79,6 +107,7 @@ public struct Mp3Info {
             let mono = (Int(b[i + 3] >> 6) & 3) == 3
             let spf = ver == 3 ? 1152 : 576
             m.sampleRate = sr
+            m.samplesPerFrame = spf
             m.channels = mono ? 1 : 2
             var frames = 0, bytes = audioBytes - i
             let side = ver == 3 ? (mono ? 17 : 32) : (mono ? 9 : 17)
@@ -95,6 +124,7 @@ public struct Mp3Info {
                     if n > 0 && n <= bytes { bytes = n }
                 }
                 m.vbr = tag(b, x, "Xing")
+                gapless(b, x, flags, frames, &m)
             } else if i + 36 + 18 <= b.count && tag(b, i + 36, "VBRI") {
                 let n = be32(b, i + 36 + 10)
                 if n > 0 && n <= bytes { bytes = n }
@@ -110,6 +140,22 @@ public struct Mp3Info {
             }
             return
         }
+    }
+
+    /// The frame count and the LAME tag after a Xing / Info header at x (iOS only). The LAME tag follows the header's
+    /// optional fields (frames, bytes, 100-byte TOC, quality); its bytes 21–23 hold the encoder delay (12 bits) and
+    /// the padding (12 bits).
+    private static func gapless(_ b: [UInt8], _ x: Int, _ flags: Int, _ frames: Int, _ m: inout Mp3Info) {
+        m.frames = max(0, frames)
+        var p = x + 8
+        if (flags & 1) != 0 { p += 4 }
+        if (flags & 2) != 0 { p += 4 }
+        if (flags & 4) != 0 { p += 100 }
+        if (flags & 8) != 0 { p += 4 }
+        if p + 24 > b.count || !(tag(b, p, "LAME") || tag(b, p, "Lavc") || tag(b, p, "Lavf")) { return }
+        m.hasGapless = true
+        m.encoderDelay = (Int(b[p + 21]) << 4) | (Int(b[p + 22]) >> 4)
+        m.encoderPadding = ((Int(b[p + 22]) & 0x0f) << 8) | Int(b[p + 23])
     }
 
     /// Length of the MPEG layer III frame starting at i, or 0 when there is no valid header.

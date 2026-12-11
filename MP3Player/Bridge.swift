@@ -76,19 +76,12 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     private func registerDefaults() {
         let emptyObject: Handler = { _ in "{}" }
         let emptyList: Handler = { _ in "[]" }
-        let nothing: Handler = { _ in nil }
         // stats and history (ListenLog, phase 3)
         for m in ["getTrackPlays", "getArtistStats", "releaseLookups", "lastCheck", "getListenStats", "getWrapped"] { on(m, emptyObject) }
-        on("getHistory", emptyList)
-        // sound (phase 2)
-        on("getSound", { _ in json(["settings": [String: Any](), "info": ["available": false]]) })
-        on("loudnessStatus", { _ in json(["measured": 0, "total": 0, "unsaved": 0]) })
-        for m in ["setSound", "measureLoudness", "measureLoudnessStop", "writeReplayGain"] { on(m, nothing) }
         // online features (phase 3)
         on("getScrobble", emptyObject)
         on("getAutoBackup", emptyObject)
         on("getMusicFolders", { _ in json(["folders": [Any]()]) })
-        on("getLyrics", { _ in "" })
         on("notificationsEnabled", { _ in false })
         // no downloader on iOS: the page does not call these, but answer anyway
         on("dlJobs", emptyList)

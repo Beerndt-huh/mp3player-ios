@@ -35,6 +35,7 @@ final class AppModel {
     let player = Player()
     let library: LibraryService
     let importer: Importer
+    let sound: SoundService
     let app: AppInfo
     lazy var page = WebViewController(bridge: bridge)
 
@@ -47,6 +48,7 @@ final class AppModel {
         library = LibraryService(bridge: bridge)
         importer = Importer(bridge: bridge)
         app = AppInfo(bridge: bridge)
+        sound = SoundService(bridge: bridge, player: player, library: library.lib)
         connectPlayer()
         library.onDelete = { [unowned self] id in player.forget(id) }
         app.libraryCounts = { [unowned self] in library.libraryCounts() }
@@ -73,7 +75,8 @@ final class AppModel {
         b.on("queuePlayNext") { a in p.queuePlayNext(a.int(0)); return nil }
         b.on("queueMove") { a in p.queueMove(a.int(0), a.int(1)); return nil }
         b.on("queueClearUpcoming") { _ in p.queueClearUpcoming(); return nil }
-        // phase 2 (speed, A–B, sleep timer): accepted, not acted on yet
-        for m in ["setSpeed", "setAB", "setSleepTimer"] { b.on(m) { _ in nil } }
+        b.on("setSpeed") { a in p.setSpeed(a.double(0)); return nil }
+        b.on("setAB") { a in p.setAB(a.int(0), a.int(1)); return nil }
+        b.on("setSleepTimer") { a in p.setSleepTimer(a.int(0)); return nil }
     }
 }
