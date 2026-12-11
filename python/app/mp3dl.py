@@ -76,8 +76,14 @@ def _probe(req):
     if req.get('webkit', True):
         from yt_dlp_plugins.webkit_jsi.lib.easy import WKJSE_Factory, WKJSE_Webview
         from yt_dlp_plugins.webkit_jsi.lib.logging import DefaultLoggerImpl
+        logged = []
         with WKJSE_Factory(DefaultLoggerImpl()) as send, WKJSE_Webview(send) as wv:
-            out['webkit'] = wv.execute_js('return 6 * 7')
+            # answers come back through console.log (the plugin's wrapper drops return values), as the challenge
+            # solver's do
+            wv.on_script_log(logged.append)
+            wv.execute_js('console.log(6 * 7)')
+        args = logged[0].get('argsArr') if logged and isinstance(logged[0], dict) else None
+        out['webkit'] = args[0] if args else None
     return out
 
 
