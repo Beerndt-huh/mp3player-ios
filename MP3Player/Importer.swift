@@ -1,5 +1,6 @@
 // Getting songs in: the Files picker ("Import MP3 files"), "Open in MP3 Player" from other apps, and anything
-// dropped into Documents/Music through the Files app or Finder (found by the next library scan).
+// dropped into Documents/Music through the Files app or Finder (found by the next library scan). Playlist files
+// (.m3u / .m3u8) opened from other apps become playlists (FilesService).
 // Like Android, files are copied into the app; a file with the same name and size is already there and skipped.
 import UIKit
 import UniformTypeIdentifiers
@@ -8,6 +9,8 @@ import MP3Core
 @MainActor
 final class Importer: NSObject, UIDocumentPickerDelegate {
     private let bridge: Bridge
+    /// Makes a playlist from an opened .m3u / .m3u8 file (set by FilesService).
+    var openPlaylist: ((URL) -> Void)?
 
     init(bridge: Bridge) {
         self.bridge = bridge
@@ -31,6 +34,10 @@ final class Importer: NSObject, UIDocumentPickerDelegate {
 
     /// "Open in MP3 Player": the system hands over a file (a copy in the app's Inbox, or one to read with access).
     func opened(_ url: URL) {
+        if AutoImport.isPlaylist(url.lastPathComponent), let openPlaylist {
+            openPlaylist(url)
+            return
+        }
         importFiles([url])
     }
 

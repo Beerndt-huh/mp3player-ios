@@ -36,17 +36,31 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        # keeps playing with the screen off and in the background
-        UIBackgroundModes: [audio]
+        # audio: keeps playing with the screen off; fetch: the release alerts (StatsService, BGAppRefreshTask);
+        # processing: new songs from the music folders and the weekly backup (FilesService, BGProcessingTask)
+        UIBackgroundModes: [audio, fetch, processing]
+        BGTaskSchedulerPermittedIdentifiers: [de.mp3player.ios.releases, de.mp3player.ios.folders, de.mp3player.ios.backup]
         # songs can be dropped in through the Files app and Finder (Documents/Music)
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: false
-        # "Open in MP3 Player" for MP3 files from Files, Mail, AirDrop
+        # "Open in MP3 Player" for MP3 files and playlists from Files, Mail, AirDrop
         CFBundleDocumentTypes:
           - CFBundleTypeName: MP3 audio
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.mp3]
+          - CFBundleTypeName: Playlist
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.m3u-playlist, de.mp3player.m3u8]
+        # .m3u8 in case iOS does not map it to public.m3u-playlist itself
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: de.mp3player.m3u8
+            UTTypeDescription: M3U8 playlist
+            UTTypeConformsTo: [public.m3u-playlist]
+            UTTypeTagSpecification:
+              public.filename-extension: [m3u8]
+              public.mime-type: [application/vnd.apple.mpegurl, application/x-mpegurl, audio/mpegurl, audio/x-mpegurl]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.mp3player.ios

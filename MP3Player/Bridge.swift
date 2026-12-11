@@ -71,18 +71,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         }
     }
 
-    /// Methods whose features come in later phases (docs/IOS_PORT_PLAN.md): they answer the way an empty or
-    /// switched-off feature does, so the page shows "nothing yet" instead of failing. Services replace them with `on`.
+    /// Methods iOS has no feature for: they answer the way an empty feature does, so the page never waits.
     private func registerDefaults() {
-        let emptyObject: Handler = { _ in "{}" }
         let emptyList: Handler = { _ in "[]" }
-        // stats and history (ListenLog, phase 3)
-        for m in ["getTrackPlays", "getArtistStats", "releaseLookups", "lastCheck", "getListenStats", "getWrapped"] { on(m, emptyObject) }
-        // online features (phase 3)
-        on("getScrobble", emptyObject)
-        on("getAutoBackup", emptyObject)
-        on("getMusicFolders", { _ in json(["folders": [Any]()]) })
-        on("notificationsEnabled", { _ in false })
         // no downloader on iOS: the page does not call these, but answer anyway
         on("dlJobs", emptyList)
         on("takeSharedLink", { _ in "" })

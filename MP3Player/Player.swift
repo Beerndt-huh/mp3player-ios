@@ -150,6 +150,9 @@ final class Player {
     var artwork: ((String) -> UIImage?)?
     /// A song was listened to long enough to count as played (30 s, or half of a shorter song), as on Android.
     var onListened: ((String) -> Void)?
+    /// Every tick (200 ms) while a song plays: its id, how long it has been listened to (pauses and seeks not
+    /// counted) and its length. For the listening time in the stats and for scrobbling (half or four minutes).
+    var onPlaying: ((_ id: String, _ listenedMs: Int, _ durationMs: Int) -> Void)?
     weak var sound: SoundHooks?
     private var settings: SoundSettings { sound?.settings ?? SoundSettings() }
 
@@ -887,10 +890,11 @@ final class Player {
     private func tick() {
         ticks += 1
         watchFade()
-        if playing, !counted, let id = currentId {
+        if playing, let id = currentId {
             listenedMs += Int(Player.tickSeconds * 1000)
             let d = durationMs
-            if listenedMs >= (d > 0 ? min(30000, d / 2) : 30000) { counted = true; onListened?(id) }
+            if !counted, listenedMs >= (d > 0 ? min(30000, d / 2) : 30000) { counted = true; onListened?(id) }
+            onPlaying?(id, listenedMs, d)
         }
         if ticks % 5 == 0 { changed() }
         if ticks % 50 == 0 { save() }                    // the position survives the app being killed

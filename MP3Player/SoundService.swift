@@ -39,6 +39,14 @@ final class SoundService: SoundHooks {
 
     // MARK: settings
 
+    /// After a restored backup: the settings file changed underneath (Android re-applies the sound then too).
+    func reloadSettings() {
+        let old = settings
+        reload()
+        gains = [:]
+        player?.applySound(old: old)
+    }
+
     private func reload() {
         raw = fx.load()
         var s = SoundSettings()

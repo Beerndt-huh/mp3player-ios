@@ -13,6 +13,8 @@ final class LibraryService {
 
     /// A song went to Recently deleted (the player drops it from the queue).
     var onDelete: ((String) -> Void)?
+    /// How often a song was played (StatsService), for the song details.
+    var plays: (String) -> Int = { _ in 0 }
 
     private let bridge: Bridge
     /// Scans and other slow file work, one at a time (as Android's scanner executor).
@@ -204,7 +206,7 @@ final class LibraryService {
         var o: [String: Any] = [
             "file": t.id, "size": t.size, "modified": t.modified, "bitrate": m.bitrate, "sampleRate": m.sampleRate,
             "channels": m.channels, "ms": m.ms, "vbr": m.vbr,
-            "plays": 0,                    // play counts come with the listening stats (phase 3)
+            "plays": plays(t.id),
             "lastPlayed": history.time(t.id), "comment": g.comment,
         ]
         if !t.rgTrack.isNaN { o["rgTrack"] = t.rgTrack }

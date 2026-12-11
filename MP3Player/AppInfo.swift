@@ -1,5 +1,7 @@
-// The app-level bridge methods: theme, status bar, offline switch, crash note and diagnostics.
+// The app-level bridge methods: theme, status bar, offline switch, crash note and diagnostics. The diagnostics
+// sheet's *Copy report* is the page's own (it copies the text it shows).
 import UIKit
+import MetricKit
 import MP3Core
 
 @MainActor
@@ -21,8 +23,13 @@ final class AppInfo {
             self.bridge.page?.statusBarStyle = light ? .darkContent : .lightContent
             return nil
         }
-        bridge.on("getOffline") { _ in UserDefaults.standard.bool(forKey: "offline") }
-        bridge.on("setOffline") { a in UserDefaults.standard.set(a.bool(0), forKey: "offline"); return nil }
+        Net.offline = UserDefaults.standard.bool(forKey: "offline")
+        bridge.on("getOffline") { _ in Net.offline }
+        bridge.on("setOffline") { a in
+            UserDefaults.standard.set(a.bool(0), forKey: "offline")
+            Net.offline = a.bool(0)
+            return nil
+        }
         bridge.on("takeShortcut") { _ in "" }                 // home-screen quick actions: phase 4
         bridge.on("newCrash") { _ in CrashNote.takeNew() }
         bridge.on("clearCrash") { _ in CrashNote.clear(); return nil }
@@ -58,28 +65,86 @@ final class AppInfo {
     }
 }
 
-/// The last uncaught Objective-C exception, written to a file so the next start can mention it (as on Android).
-/// Swift runtime traps are not caught here; MetricKit reports for those come in phase 3.
+/// The last crash, kept for the diagnostics sheet (MP3Core.CrashLog, as on Android): an uncaught Objective-C
+/// exception is written as the app dies; crashes iOS saw itself (Swift traps, signals, the watchdog) arrive from
+/// MetricKit on a later start. Both also go into the recent-problems log. The page hears about a new one once.
 enum CrashNote {
-    static let file = Store.stateFile("crash.txt")
-    static let seenKey = "crashSeen"
+    static let dir = Store.state
 
     static func install() {
         NSSetUncaughtExceptionHandler { e in
-            let text = "\(Date())\n\(e.name.rawValue): \(e.reason ?? "")\n" + e.callStackSymbols.joined(separator: "\n")
-            try? Data(text.utf8).write(to: CrashNote.file)
-            UserDefaults.standard.set(false, forKey: CrashNote.seenKey)
+            let thread = Thread.isMainThread ? "main" : (Thread.current.name ?? "")
+            let trace = "\(e.name.rawValue): \(e.reason ?? "")\n" + e.callStackSymbols.joined(separator: "\n")
+            CrashLog.write(CrashNote.dir, CrashLog.report(thread.isEmpty ? "?" : thread, Int(Date().timeIntervalSince1970 * 1000),
+                                                          CrashNote.version, trace))
+        }
+        MXMetricManager.shared.add(CrashReports.shared)
+    }
+
+    static var version: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    }
+
+    static func text() -> String? {
+        let t = CrashLog.last(dir)
+        return t.isEmpty ? nil : t
+    }
+
+    /// True once after a crash: the page shows a hint.
+    static func takeNew() -> Bool { CrashLog.takeNew(dir) }
+
+    static func clear() { CrashLog.clear(dir) }
+
+    /// A crash iOS reported. If the exception handler wrote this crash already (same time span), the report is
+    /// added to that note without telling the page a second time.
+    static func record(_ c: MXCrashDiagnostic, _ p: MXDiagnosticPayload) {
+        var lines = ["Reported by iOS (MetricKit)"]
+        if let r = c.exceptionReason { lines.append("\(r.exceptionName): \(r.composedMessage)") }
+        var what: [String] = []
+        if let x = c.exceptionType { what.append("exception type \(x)") }
+        if let x = c.exceptionCode { what.append("code \(x)") }
+        if let x = c.signal { what.append("signal \(x)") }
+        if !what.isEmpty { lines.append(what.joined(separator: ", ")) }
+        if let x = c.terminationReason, !x.isEmpty { lines.append(x) }
+        if let x = c.virtualMemoryRegionInfo, !x.isEmpty { lines.append(x) }
+        lines.append(frames(c.callStackTree))
+        let trace = lines.joined(separator: "\n")
+        Logs.w("crash reported by iOS: " + lines.prefix(3).joined(separator: " · "))
+        let time = Int(p.timeStampEnd.timeIntervalSince1970 * 1000)
+        if let written = CrashLog.written(dir), let old = text(), !old.contains("Reported by iOS"),
+           written >= p.timeStampBegin.addingTimeInterval(-60), written <= p.timeStampEnd.addingTimeInterval(60) {
+            CrashLog.write(dir, old + "\n\n" + trace, markNew: false)
+        } else {
+            CrashLog.write(dir, CrashLog.report("crashed", time, c.applicationVersion, trace))
         }
     }
 
-    static func text() -> String? { try? String(contentsOf: file, encoding: .utf8) }
-
-    /// True once after a crash: the page shows a hint.
-    static func takeNew() -> Bool {
-        guard text() != nil, !UserDefaults.standard.bool(forKey: seenKey) else { return false }
-        UserDefaults.standard.set(true, forKey: seenKey)
-        return true
+    /// The crashed thread's stack, one frame a line (binary + offset; symbols come from the dSYM).
+    private static func frames(_ tree: MXCallStackTree) -> String {
+        let data = tree.jsonRepresentation()
+        guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let stacks = o["callStacks"] as? [[String: Any]] else { return String(decoding: data, as: UTF8.self) }
+        let stack = stacks.first { ($0["threadAttributed"] as? Bool) == true } ?? stacks.first
+        var lines: [String] = []
+        var frame = (stack?["callStackRootFrames"] as? [[String: Any]])?.first
+        while let f = frame, lines.count < 200 {
+            lines.append("\(lines.count) \(f["binaryName"] as? String ?? "?") + \(f["offsetIntoBinaryTextSegment"] ?? "?")")
+            frame = (f["subFrames"] as? [[String: Any]])?.first
+        }
+        return lines.joined(separator: "\n")
     }
+}
 
-    static func clear() { try? Store.fm.removeItem(at: file) }
+/// MetricKit hands over diagnostics (crashes, hangs) from earlier runs, usually at the next start.
+final class CrashReports: NSObject, MXMetricManagerSubscriber, @unchecked Sendable {
+    static let shared = CrashReports()
+
+    func didReceive(_ payloads: [MXDiagnosticPayload]) {
+        for p in payloads {
+            for c in p.crashDiagnostics ?? [] { CrashNote.record(c, p) }
+            for h in p.hangDiagnostics ?? [] {
+                Logs.w("iOS reported a hang of \(h.hangDuration.formatted()) (version \(h.applicationVersion))")
+            }
+        }
+    }
 }

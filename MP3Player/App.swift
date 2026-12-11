@@ -8,6 +8,12 @@ import MP3Core
 struct MP3PlayerApp: App {
     @Environment(\.scenePhase) private var phase
 
+    init() {
+        // background tasks must be registered before the app finishes launching
+        StatsService.registerBackgroundTasks()
+        FilesService.registerBackgroundTasks { AppModel.shared.files }
+    }
+
     var body: some Scene {
         WindowGroup {
             PageView()
@@ -15,7 +21,9 @@ struct MP3PlayerApp: App {
                 .onOpenURL { AppModel.shared.importer.opened($0) }
         }
         .onChange(of: phase) { _, p in
-            if p == .background { AppModel.shared.player.save() }
+            let m = AppModel.shared
+            if p == .background { m.player.save(); m.stats.flush() }
+            if p == .active { m.online.flushSoon() }
         }
     }
 }
@@ -36,6 +44,9 @@ final class AppModel {
     let library: LibraryService
     let importer: Importer
     let sound: SoundService
+    let stats: StatsService
+    let online: OnlineService
+    let files: FilesService
     let app: AppInfo
     lazy var page = WebViewController(bridge: bridge)
 
@@ -46,12 +57,20 @@ final class AppModel {
             if warning { log.warning("\(line, privacy: .public)") } else { log.info("\(line, privacy: .public)") }
         }
         library = LibraryService(bridge: bridge)
+        stats = StatsService(bridge: bridge, library: library.lib)
+        online = OnlineService(bridge: bridge, library: library.lib)
         importer = Importer(bridge: bridge)
         app = AppInfo(bridge: bridge)
         sound = SoundService(bridge: bridge, player: player, library: library.lib)
+        files = FilesService(bridge: bridge, library: library.lib, importer: importer)
         connectPlayer()
         library.onDelete = { [unowned self] id in player.forget(id) }
         app.libraryCounts = { [unowned self] in library.libraryCounts() }
+        library.plays = { [unowned self] id in stats.plays(id) }
+        stats.listenBrainzToken = { [unowned self] in online.listenBrainzToken ?? "" }
+        // a restored backup replaced the sound settings (the other services read their files on every call)
+        files.onRestored = { [unowned self] in sound.reloadSettings() }
+        files.scanAtStart()
     }
 
     private func connectPlayer() {
@@ -59,7 +78,11 @@ final class AppModel {
         p.onChange = { withQueue in b.call("__player", p.state(withQueue: withQueue)) }
         p.describe = { [unowned self] id in library.describe(id) }
         p.artwork = { id in CoverSchemeHandler.image(for: id, size: 720) }
-        p.onListened = { [unowned self] id in library.played(id) }
+        p.onListened = { [unowned self] id in library.played(id); stats.played(id) }
+        p.onPlaying = { [unowned self] id, ms, duration in
+            stats.playing(id, listenedMs: ms, durationMs: duration)
+            online.playing(id, listenedMs: ms, durationMs: duration)
+        }
         b.on("requestState") { _ in b.call("__player", p.state(withQueue: true)); return nil }
         b.on("playQueue") { a in p.playQueue(a.strings(0), start: a.int(1)); return nil }
         b.on("enqueue") { a in p.enqueue([a.str(0)], next: a.bool(1)); return nil }
