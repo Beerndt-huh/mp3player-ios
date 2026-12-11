@@ -1,0 +1,56 @@
+# XcodeGen spec: `xcodegen generate` writes MP3Player.xcodeproj (not committed). CI does this on every build.
+name: MP3Player
+options:
+  bundleIdPrefix: de.mp3player
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+packages:
+  MP3Core:
+    path: Core
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""            # set yours for device builds (Xcode → Signing), not needed for the simulator
+
+targets:
+  MP3Player:
+    type: application
+    platform: iOS
+    sources:
+      - path: MP3Player
+      # the one page, shared with the Android app (submodule, pinned): never copied by hand
+      - path: vendor/mp3player/app/src/main/assets/index.html
+        buildPhase: resources
+    dependencies:
+      - package: MP3Core
+    scheme: {}                      # a shared scheme, for xcodebuild -scheme MP3Player in CI
+    info:
+      path: MP3Player/Info.plist
+      properties:
+        CFBundleDisplayName: MP3 Player
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # keeps playing with the screen off and in the background
+        UIBackgroundModes: [audio]
+        # songs can be dropped in through the Files app and Finder (Documents/Music)
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: false
+        # "Open in MP3 Player" for MP3 files from Files, Mail, AirDrop
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: MP3 audio
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.mp3]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.mp3player.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        ENABLE_PREVIEWS: NO
+        CODE_SIGN_STYLE: Automatic

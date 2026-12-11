@@ -1,0 +1,35 @@
+# MP3 Player for iOS
+
+The iPhone and iPad version of [MP3 Player](https://github.com/Beerndt-huh/mp3player). It shows the same page as
+the Android app (`index.html`, from the Android repo as the submodule `vendor/mp3player`). The parts under it are
+written in Swift: playback, the library, tags and covers. The plan: `vendor/mp3player/docs/IOS_PORT_PLAN.md`. The
+contract between the page and the app: `vendor/mp3player/docs/BRIDGE.md`.
+
+Work in progress: phase 1 (import, browse, play in the background). There's no downloader on iOS (see the plan).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `MP3Player/` | The app: web view host and bridge, player (AVAudioEngine), library, covers, import |
+| `Core/` | Swift package `MP3Core`: the logic ported from the Android app's Java (tags, library, matching, trash …). Foundation only, so it builds and its tests run on Linux too. Porting rules: `Core/PORTING.md` |
+| `vendor/mp3player` | The Android repo, pinned (submodule). Only its page is used |
+| `project.yml` | XcodeGen spec; the Xcode project is generated from it, not committed |
+
+## Building
+
+- **Clone** with the page: `git clone --recurse-submodules …`, or `git submodule update --init` afterwards.
+- **Core on any machine** with Swift 5.9+: `cd Core && swift test`.
+- **The app** (macOS with Xcode 16+): `brew install xcodegen && xcodegen generate`, then open `MP3Player.xcodeproj`.
+  Run it in the simulator; for your own iPhone, set your team under Signing.
+- **CI** (`.github/workflows/build.yml`): Core tests on Linux, then the app built for the simulator on macOS. While
+  the Android repo is private, CI needs a secret `SUBMODULE_TOKEN` with read access to it.
+
+**Updating the page** from the Android repo:
+`git -C vendor/mp3player fetch && git -C vendor/mp3player checkout <commit>`, then commit `vendor/mp3player`.
+
+## Adding songs
+
+**Import MP3 files** (the ＋ button) opens the Files picker. You can also choose "Open in MP3 Player" from another
+app, or copy MP3s into *On My iPhone → MP3 Player → Music* with the Files app or with Finder on a Mac (iTunes on
+Windows).

@@ -1,0 +1,3 @@
+[submodule "vendor/mp3player"]
+	path = vendor/mp3player
+	url = https://github.com/Beerndt-huh/mp3player.git

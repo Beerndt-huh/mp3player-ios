@@ -1,0 +1,43 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # the shared logic (Foundation only): its tests run on Linux, quick and free
+  core:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v5
+      - name: Core tests
+        working-directory: Core
+        run: swift test
+
+  # the app: only builds on macOS (UIKit, AVFoundation, WebKit)
+  app:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # the page comes from the Android repo (vendor/mp3player). While that repo is private, add a secret
+          # SUBMODULE_TOKEN: a fine-grained token with read access ("Contents") to it.
+          submodules: true
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project MP3Player.xcodeproj -scheme MP3Player -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -n 80
+
+      - name: Core tests on macOS too (Apple's Foundation)
+        working-directory: Core
+        run: swift test
