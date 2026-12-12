@@ -30,8 +30,9 @@ struct NowPlaying: Codable, Equatable {
         return names.filter { seen.insert($0).inserted }
     }
 
-    /// The shared folder, or nil when the app was installed without its App Group (no widgets then).
-    static let folder: URL? = groupNames.lazy
+    /// The shared folder, or nil when the app was installed without its App Group (no widgets then). Tests set
+    /// their own (a build without signing, as in CI, has no group).
+    static var folder: URL? = groupNames.lazy
         .compactMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
         .first
 

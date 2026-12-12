@@ -43,9 +43,13 @@ final class SurfacesTests: XCTestCase {
     }
 
     func testFeedWritesTheSongForTheWidgets() throws {
-        try XCTSkipIf(NowPlaying.folder == nil, "no App Group container in this simulator build")
-        let saved = NowPlaying.load()
-        defer { saved?.save() }
+        // a folder of its own: the real container (if this build has one) stays as it is
+        let real = NowPlaying.folder
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        NowPlaying.folder = dir
+        defer { NowPlaying.folder = real; try? FileManager.default.removeItem(at: dir) }
+        XCTAssertNil(NowPlaying.load())
         let feed = WidgetFeed(describe: { id in
             id == "a.mp3" ? (title: "Glass Harbour", artist: "Lumen Drive", album: "Night Ferries") : nil
         })
