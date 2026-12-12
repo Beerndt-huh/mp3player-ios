@@ -26,7 +26,7 @@ struct MP3PlayerApp: App {
         }
         .onChange(of: phase) { _, p in
             let m = AppModel.shared
-            if p == .background { m.player.save(); m.stats.flush() }
+            if p == .background { m.player.save(); m.stats.flush(); Voice.refresh() }
             if p == .active { m.online.flushSoon() }
         }
     }
@@ -80,13 +80,15 @@ final class AppModel {
         // a restored backup replaced the sound settings (the other services read their files on every call)
         files.onRestored = { [unowned self] in sound.reloadSettings() }
         files.scanAtStart()
+        // Siri learns the artist and album names (Voice.swift)
+        Task { @MainActor in Voice.refresh() }
     }
 
     private func connectPlayer() {
         let p = player, b = bridge
         p.onChange = { [unowned self] withQueue in
             b.call("__player", p.state(withQueue: withQueue))
-            widgets.update(id: p.currentId, playing: p.playing)
+            widgets.update(id: p.currentId, playing: p.playing, sleepAt: p.sleepAt, sleepSong: p.sleepSong)
         }
         p.describe = { [unowned self] id in library.describe(id) }
         p.artwork = { id in CoverSchemeHandler.image(for: id, size: 720) }

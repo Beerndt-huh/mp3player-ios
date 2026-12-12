@@ -1,6 +1,7 @@
 // Keeps the widgets up to date: when the song or play/pause changes, it writes the song and its cover into the
 // App Group container (Shared/NowPlaying.swift) and asks WidgetKit to draw them again. While the app plays audio
-// these reloads are not counted against the widgets' daily budget.
+// these reloads are not counted against the widgets' daily budget. The sleep timer goes there too, for its switch in
+// Control Center (iOS 18).
 import UIKit
 import WidgetKit
 
@@ -16,23 +17,25 @@ final class WidgetFeed {
         coverFor = last?.id
     }
 
-    /// The player changed (called often: only a new song or play/pause is passed on).
-    func update(id: String?, playing: Bool) {
+    /// The player changed (called often: only a new song, play/pause or the sleep timer is passed on).
+    func update(id: String?, playing: Bool, sleepAt: Int = 0, sleepSong: Bool = false) {
         guard NowPlaying.folder != nil else { return }
         let id = id ?? ""
-        if id == last?.id && playing == last?.playing { return }
-        publish(id: id, playing: playing)
+        let song = id != last?.id || playing != last?.playing
+        let sleep = sleepAt != (last?.sleepAt ?? 0) || sleepSong != (last?.sleepSong ?? false)
+        if !song && !sleep { return }
+        publish(id: id, playing: playing, sleepAt: sleepAt, sleepSong: sleepSong, widgets: song, controls: sleep)
     }
 
     /// A song's tags were edited: if it is the one shown, show the new title and cover.
     func edited(_ id: String) {
         guard let last, id == last.id else { return }
         coverFor = nil
-        publish(id: id, playing: last.playing)
+        publish(id: id, playing: last.playing, sleepAt: last.sleepAt, sleepSong: last.sleepSong, widgets: true, controls: false)
     }
 
-    private func publish(id: String, playing: Bool) {
-        var now = NowPlaying(id: id, playing: playing)
+    private func publish(id: String, playing: Bool, sleepAt: Int, sleepSong: Bool, widgets: Bool, controls: Bool) {
+        var now = NowPlaying(id: id, playing: playing, sleepAt: sleepAt, sleepSong: sleepSong)
         if !id.isEmpty {
             let d = describe(id)
             now.title = d?.title.isEmpty == false ? d!.title : (id as NSString).deletingPathExtension
@@ -42,7 +45,8 @@ final class WidgetFeed {
         if id != coverFor { writeCover(id) }
         now.save()
         last = now
-        WidgetCenter.shared.reloadAllTimelines()
+        if widgets { WidgetCenter.shared.reloadAllTimelines() }
+        if controls, #available(iOS 18.0, *) { ControlCenter.shared.reloadControls(ofKind: NowPlaying.sleepControl) }
     }
 
     private func writeCover(_ id: String) {

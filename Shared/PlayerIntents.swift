@@ -35,8 +35,26 @@ struct PreviousSongIntent: AudioPlaybackIntent {
     }
 }
 
+/// The sleep timer switch in Control Center (iOS 18, Widgets.swift): on = 30 minutes, as Android's Quick Settings tile.
+@available(iOS 18.0, *)
+struct SleepTimerToggleIntent: SetValueIntent, AudioPlaybackIntent {
+    static var title: LocalizedStringResource = "Sleep timer"
+    static var description = IntentDescription("Stops the music in 30 minutes, or turns the sleep timer off.")
+    static let minutes = 30
+
+    @Parameter(title: "On")
+    var value: Bool
+
+    func perform() async throws -> some IntentResult {
+        await PlayerCommand.run(.sleep(value ? Self.minutes : 0))
+        return .result()
+    }
+}
+
 enum PlayerCommand {
     case toggle, next, previous
+    /// minutes; 0 turns the timer off
+    case sleep(Int)
 
     static func run(_ c: PlayerCommand) async {
         #if WIDGET_EXTENSION
@@ -48,6 +66,7 @@ enum PlayerCommand {
             case .toggle: p.togglePlay()
             case .next: p.next()
             case .previous: p.prev()
+            case .sleep(let minutes): p.setSleepTimer(minutes)
             }
         }
         #endif

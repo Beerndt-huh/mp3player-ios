@@ -1,5 +1,6 @@
 // The widgets, as on Android: the player bar (cover, song, previous / play / next) and the round record with the
-// cover as its label. On the Lock Screen: cover and song, a play/pause button, and the song in one line.
+// cover as its label. On the Lock Screen: cover and song, a play/pause button, and the song in one line. In Control
+// Center (iOS 18): the sleep timer switch, like Android's Quick Settings tile.
 // The app writes what they show (Shared/NowPlaying.swift); the buttons are App Intents (Shared/PlayerIntents.swift)
 // that run in the app. A tap anywhere else opens the app.
 import SwiftUI
@@ -12,7 +13,33 @@ struct PlayerWidgets: WidgetBundle {
         PlayerBarWidget()
         RecordWidget()
         LockScreenWidget()
+        if #available(iOS 18.0, *) {
+            SleepTimerControl()
+        }
     }
+}
+
+// MARK: Control Center (iOS 18)
+
+@available(iOS 18.0, *)
+struct SleepTimerControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: NowPlaying.sleepControl, provider: SleepTimerValue()) { on in
+            ControlWidgetToggle("Sleep timer", isOn: on, action: SleepTimerToggleIntent()) { isOn in
+                let text: String = isOn ? "On" : "\(SleepTimerToggleIntent.minutes) min"
+                Label(text, systemImage: isOn ? "moon.zzz.fill" : "moon.zzz")
+            }
+        }
+        .displayName("Sleep timer")
+        .description("Stops the music in \(SleepTimerToggleIntent.minutes) minutes, fading out. Tap again to turn it off.")
+    }
+}
+
+@available(iOS 18.0, *)
+struct SleepTimerValue: ControlValueProvider {
+    var previewValue: Bool { false }
+
+    func currentValue() async throws -> Bool { NowPlaying.load()?.sleepOn ?? false }
 }
 
 // MARK: timeline
