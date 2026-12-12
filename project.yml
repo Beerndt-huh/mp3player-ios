@@ -23,6 +23,7 @@ targets:
     platform: iOS
     sources:
       - path: MP3Player
+      - path: Shared            # with the widgets: what they show, and their buttons
       # the one page, shared with the Android app (submodule, pinned): never copied by hand
       - path: vendor/mp3player/app/src/main/assets/index.html
         buildPhase: resources
@@ -33,6 +34,8 @@ targets:
         embed: true
       # LAME, the MP3 encoder for downloads (Mp3Encoder.swift)
       - target: LAME
+      # the home-screen and Lock Screen widgets (an app extension, in PlugIns/)
+      - target: Widgets
     postBuildScripts:
       # the standard library, yt-dlp and mp3dl.py into the app; binary modules become frameworks
       - name: Install Python
@@ -40,10 +43,33 @@ targets:
         basedOnDependencyAnalysis: false
     scheme:                         # a shared scheme, for xcodebuild -scheme MP3Player in CI
       testTargets: [MP3PlayerTests]
+    # the App Group shared with the widgets. SideStore renames it for your Apple ID (Shared/NowPlaying.swift)
+    entitlements:
+      path: MP3Player/MP3Player.entitlements
+      properties:
+        com.apple.security.application-groups: [group.de.mp3player.ios]
     info:
       path: MP3Player/Info.plist
       properties:
         CFBundleDisplayName: MP3 Player
+        # long-press the icon (QuickActions.swift); the page acts on them as on Android
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: shuffle
+            UIApplicationShortcutItemTitle: Shuffle all
+            UIApplicationShortcutItemSubtitle: Shuffle all songs
+            UIApplicationShortcutItemIconSymbolName: shuffle
+          - UIApplicationShortcutItemType: favourites
+            UIApplicationShortcutItemTitle: Favourites
+            UIApplicationShortcutItemSubtitle: Play your favourites
+            UIApplicationShortcutItemIconSymbolName: heart
+          - UIApplicationShortcutItemType: continue
+            UIApplicationShortcutItemTitle: Continue
+            UIApplicationShortcutItemSubtitle: Continue where you left off
+            UIApplicationShortcutItemIconSymbolName: play
+          - UIApplicationShortcutItemType: search
+            UIApplicationShortcutItemTitle: Search
+            UIApplicationShortcutItemSubtitle: Search your songs
+            UIApplicationShortcutItemIconSymbolName: magnifyingglass
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -90,6 +116,33 @@ targets:
         CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER: NO
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         # Python's binary modules are installed for arm64 only (every iPhone, and the simulator on Apple silicon)
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+
+  # the widgets (Widgets/Widgets.swift). With SideStore and a free Apple ID an extension takes one more of the
+  # 10 app IDs a week; SideStore asks whether to keep it when installing.
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared/NowPlaying.swift
+      - path: Shared/PlayerIntents.swift
+    entitlements:
+      path: Widgets/Widgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.de.mp3player.ios]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: MP3 Player
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.mp3player.ios.widgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: [$(inherited), WIDGET_EXTENSION]
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
 
   # LAME 3.100 (LGPL), the MP3 encoder: its library sources from vendor/lame (scripts/fetch-lame.sh) with our

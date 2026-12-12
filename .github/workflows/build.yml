@@ -92,10 +92,7 @@ jobs:
             tail -n 30 build.log
             exit 1
           fi
-          mkdir Payload
-          cp -R build/Build/Products/Release-iphoneos/MP3Player.app Payload/
-          zip -qry MP3Player.ipa Payload
-          ls -lh MP3Player.ipa
+          ./scripts/package-ipa.sh build/Build/Products/Release-iphoneos/MP3Player.app
 
       - uses: actions/upload-artifact@v4
         with:
