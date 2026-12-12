@@ -12,6 +12,16 @@ and restore compatible with the Android app, crash reports), the downloader (yt-
 made with LAME), 4 (widgets, quick actions, haptics) and 5 without CarPlay (Siri, the sleep timer in Control
 Center).
 
+## Screenshots
+
+| Songs | Now playing | Albums | Artists |
+|---|---|---|---|
+| ![](docs/screenshots/1-songs.jpg) | ![](docs/screenshots/2-now-playing.jpg) | ![](docs/screenshots/3-albums.jpg) | ![](docs/screenshots/4-artists.jpg) |
+
+From the iPhone simulator, with the sample songs from the Android repo (`tools/make-test-mp3s.py`). CI takes them
+during the smoke test (`MP3PlayerTests/SmokeTests.swift`); every build has fresh ones in its *smoke-screenshots*
+artifact.
+
 ## Layout
 
 | Path | What |
