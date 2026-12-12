@@ -120,4 +120,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.mp3player.ios.tests
         GENERATE_INFOPLIST_FILE: YES
+        # @testable import MP3Player reads the app's bridging header: it needs the same headers
+        HEADER_SEARCH_PATHS:
+          - $(BUILT_PRODUCTS_DIR)/Python.framework/Headers
+          - $(PROJECT_DIR)/vendor/lame/include
+        FRAMEWORK_SEARCH_PATHS: $(PROJECT_DIR)/Python
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
