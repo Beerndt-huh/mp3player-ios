@@ -1,0 +1,59 @@
+name: Release
+
+# A tag v1.2 (pushed by hand, e.g. after merging a yt-dlp update) builds the unsigned .ipa, publishes it as a release
+# and refreshes the SideStore source, so SideStore on the phone offers the update. The source lives at
+#   https://github.com/<owner>/<repo>/releases/download/sidestore/source.json   (add it in SideStore → Sources)
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
+
+      - name: Python, LAME and the Xcode project
+        run: |
+          ./scripts/fetch-python.sh
+          ./scripts/fetch-lame.sh
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build the unsigned .ipa (SideStore signs it on the phone)
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+          if ! xcodebuild -project MP3Player.xcodeproj -scheme MP3Player -configuration Release \
+               -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+               MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" build > build.log 2>&1; then
+            grep -E "(error|warning): " build.log | sort -u
+            tail -n 30 build.log
+            exit 1
+          fi
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/MP3Player.app Payload/
+          zip -qry MP3Player.ipa Payload
+
+      - name: Publish the release
+        run: |
+          YTDLP=$(grep '^yt-dlp==' python/requirements.txt | cut -d= -f3)
+          gh release create "$GITHUB_REF_NAME" MP3Player.ipa --title "MP3 Player ${GITHUB_REF_NAME#v}" \
+            --notes "yt-dlp $YTDLP. Install or update with SideStore (source: https://github.com/$GITHUB_REPOSITORY/releases/download/sidestore/source.json)." \
+            --generate-notes
+
+      - name: Refresh the SideStore source
+        run: |
+          python3 scripts/sidestore-source.py "$GITHUB_REPOSITORY" > source.json
+          if ! gh release view sidestore > /dev/null 2>&1; then
+            gh release create sidestore --prerelease --title "SideStore source" \
+              --notes "Add https://github.com/$GITHUB_REPOSITORY/releases/download/sidestore/source.json in SideStore → Sources."
+          fi
+          gh release upload sidestore source.json --clobber

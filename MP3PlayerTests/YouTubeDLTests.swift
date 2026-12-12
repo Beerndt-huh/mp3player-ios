@@ -1,7 +1,7 @@
 // The downloader's proof of concept, inside the app in the simulator: Python starts, its HTTPS works, the WebKit
 // plugin runs JavaScript, and yt-dlp downloads the audio of a short video. YouTube often refuses data-centre
 // machines like CI's ("confirm you're not a bot"): then the download test is skipped, not failed, and the phone
-// has the last word (mp3player://youtube?url=…).
+// has the last word (mp3player://download?url=… opens the download dialog).
 import XCTest
 @testable import MP3Player
 

@@ -22,7 +22,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, UIGesture
         let config = WKWebViewConfiguration()
         let content = WKUserContentController()
         // set before the page script runs (BRIDGE.md, "Before the page loads")
-        let boot = "window.__platform = 'ios'; window.__coverBase = '\(CoverSchemeHandler.scheme)://cover/';"
+        let boot = "window.__platform = 'ios'; window.__downloads = true; window.__coverBase = '\(CoverSchemeHandler.scheme)://cover/';"
         content.addUserScript(WKUserScript(source: boot, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         content.addScriptMessageHandler(bridge, contentWorld: .page, name: "native")
         config.userContentController = content

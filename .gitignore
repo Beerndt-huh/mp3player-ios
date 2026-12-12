@@ -9,3 +9,4 @@ xcuserdata/
 .DS_Store
 /Python/
 __pycache__/
+/vendor/lame/

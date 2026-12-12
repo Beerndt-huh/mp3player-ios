@@ -19,7 +19,7 @@ struct MP3PlayerApp: App {
             PageView()
                 .ignoresSafeArea()
                 .onOpenURL { url in
-                    // mp3player://youtube?url=… is the downloader's proof of concept; anything else is a file
+                    // mp3player://download?url=… (or youtube?url=…) opens the downloader; anything else is a file
                     if !YouTubeDL.open(url) { AppModel.shared.importer.opened(url) }
                 }
         }
@@ -50,6 +50,7 @@ final class AppModel {
     let stats: StatsService
     let online: OnlineService
     let files: FilesService
+    let downloads: DownloadService
     let app: AppInfo
     lazy var page = WebViewController(bridge: bridge)
 
@@ -66,6 +67,7 @@ final class AppModel {
         app = AppInfo(bridge: bridge)
         sound = SoundService(bridge: bridge, player: player, library: library.lib)
         files = FilesService(bridge: bridge, library: library.lib, importer: importer)
+        downloads = DownloadService(bridge: bridge, library: library.lib)
         connectPlayer()
         library.onDelete = { [unowned self] id in player.forget(id) }
         app.libraryCounts = { [unowned self] in library.libraryCounts() }

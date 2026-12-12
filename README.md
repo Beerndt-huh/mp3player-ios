@@ -17,6 +17,7 @@ and restore compatible with the Android app, crash reports). There's no download
 | `MP3Player/` | The app: web view host and bridge, player (AVAudioEngine), library, covers, import |
 | `Core/` | Swift package `MP3Core`: the logic ported from the Android app's Java (tags, library, matching, trash …). Foundation only, so it builds and its tests run on Linux too. Porting rules: `Core/PORTING.md` |
 | `vendor/mp3player` | The Android repo, pinned (submodule). Only its page is used |
+| `vendor/lame`, `LAME/` | LAME 3.100, the MP3 encoder for downloads (LGPL): `scripts/fetch-lame.sh` fetches its source (not committed), `LAME/config.h` is our build setting. The app's source is public, so anyone can rebuild it with another LAME |
 | `project.yml` | XcodeGen spec; the Xcode project is generated from it, not committed |
 
 ## Building

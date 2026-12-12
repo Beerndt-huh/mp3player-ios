@@ -27,9 +27,10 @@ jobs:
           submodules: true
           token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
 
-      - name: Python for the downloader, and the Xcode project
+      - name: Python and LAME for the downloader, and the Xcode project
         run: |
           ./scripts/fetch-python.sh
+          ./scripts/fetch-lame.sh
           brew install xcodegen
           xcodegen generate
 
@@ -76,9 +77,10 @@ jobs:
           submodules: true
           token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
 
-      - name: Python for the downloader, and the Xcode project
+      - name: Python and LAME for the downloader, and the Xcode project
         run: |
           ./scripts/fetch-python.sh
+          ./scripts/fetch-lame.sh
           brew install xcodegen
           xcodegen generate
 

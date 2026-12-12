@@ -31,6 +31,8 @@ targets:
       # the embedded Python for the downloader (yt-dlp): scripts/fetch-python.sh puts it there
       - framework: Python/Python.xcframework
         embed: true
+      # LAME, the MP3 encoder for downloads (Mp3Encoder.swift)
+      - target: LAME
     postBuildScripts:
       # the standard library, yt-dlp and mp3dl.py into the app; binary modules become frameworks
       - name: Install Python
@@ -62,7 +64,7 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.m3u-playlist, de.mp3player.m3u8]
-        # mp3player://youtube?url=<link>: the downloader's proof of concept (YouTubeDL.swift)
+        # mp3player://download?url=<link> (or youtube?url=): opens the downloader with that link (YouTubeDL.swift)
         CFBundleURLTypes:
           - CFBundleURLName: de.mp3player.ios
             CFBundleURLSchemes: [mp3player]
@@ -81,13 +83,30 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         ENABLE_PREVIEWS: NO
         CODE_SIGN_STYLE: Automatic
-        # Python (Python.xcframework): C calls through the bridging header; the install script writes into the app
+        # Python (Python.xcframework) and LAME: C calls through the bridging header; the install script writes into the app
         SWIFT_OBJC_BRIDGING_HEADER: MP3Player/Python/Bridging-Header.h
         FRAMEWORK_SEARCH_PATHS: $(PROJECT_DIR)/Python
-        HEADER_SEARCH_PATHS: $(BUILT_PRODUCTS_DIR)/Python.framework/Headers
+        HEADER_SEARCH_PATHS: [$(BUILT_PRODUCTS_DIR)/Python.framework/Headers, $(PROJECT_DIR)/vendor/lame/include]
         CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER: NO
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         # Python's binary modules are installed for arm64 only (every iPhone, and the simulator on Apple silicon)
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+
+  # LAME 3.100 (LGPL), the MP3 encoder: its library sources from vendor/lame (scripts/fetch-lame.sh) with our
+  # LAME/config.h. No SSE or assembly, no decoder (mpglib). Its own warnings are LAME's business, not the app's.
+  LAME:
+    type: library.static
+    platform: iOS
+    sources:
+      - path: vendor/lame/libmp3lame
+        excludes: ["vector/**", "i386/**", "mpglib_interface.c", "*.h", "*.rc", "*.ico", "Makefile*", "depcomp"]
+      - path: LAME
+        buildPhase: none
+    settings:
+      base:
+        GCC_PREPROCESSOR_DEFINITIONS: [HAVE_CONFIG_H]   # not $(inherited): no DEBUG=1 (LAME would log every frame)
+        HEADER_SEARCH_PATHS: [$(PROJECT_DIR)/LAME, $(PROJECT_DIR)/vendor/lame/include, $(PROJECT_DIR)/vendor/lame/libmp3lame]
+        GCC_WARN_INHIBIT_ALL_WARNINGS: YES
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
 
   # runs in the simulator inside the app: the downloader's proof of concept (Python, WebKit, YouTube)
