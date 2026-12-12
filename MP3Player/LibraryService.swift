@@ -13,6 +13,8 @@ final class LibraryService {
 
     /// A song went to Recently deleted (the player drops it from the queue).
     var onDelete: ((String) -> Void)?
+    /// A song's tags (title, artist, cover …) were edited
+    var onEdited: ((String) -> Void)?
     /// How often a song was played (StatsService), for the song details.
     var plays: (String) -> Int = { _ in 0 }
 
@@ -70,12 +72,14 @@ final class LibraryService {
         b.on("emptyTrash") { [unowned self] _ in _ = trash.purge(now(), true); return nil }
 
         b.on("songDetails") { [unowned self] a in songDetails(a.str(0)) }
-        b.on("editTags") { a in
+        b.on("editTags") { [unowned self] a in
             guard let c = a.json(1) as? [String: Any] else { return "Could not save the tags" }
+            defer { onEdited?(a.str(0)) }
             return lib.setTags(a.str(0), c, nil, true) ?? ""
         }
-        b.on("editTagsMany") { a in
+        b.on("editTagsMany") { [unowned self] a in
             guard let list = a.json(0) as? [Any] else { return "{\"saved\":0,\"errors\":[\"Could not save the tags\"]}" }
+            defer { list.compactMap { ($0 as? [String: Any])?["id"] as? String }.forEach { onEdited?($0) } }
             return lib.editTagsMany(list).json()
         }
         b.on("getLyrics") { a in lib.lyrics(a.str(0)) }

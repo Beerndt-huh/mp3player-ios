@@ -8,13 +8,16 @@ contract between the page and the app: `vendor/mp3player/docs/BRIDGE.md`.
 Work in progress: phases 1 (import, browse, play in the background), 2 (the audio engine: gapless, speed,
 equalizer, crossfade, normalisation, skip silence, A–B repeat, sleep timer) and 3 (online tags, covers and lyrics,
 listening stats and the year in review, scrobbling, release alerts, music folders, playlist export and import, backup
-and restore compatible with the Android app, crash reports). There's no downloader on iOS (see the plan).
+and restore compatible with the Android app, crash reports), the downloader (yt-dlp in an embedded Python, MP3s
+made with LAME) and 4 (widgets, quick actions, haptics).
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `MP3Player/` | The app: web view host and bridge, player (AVAudioEngine), library, covers, import |
+| `Widgets/` | The widget extension: player bar, record, Lock Screen |
+| `Shared/` | In the app and the widgets: what the widgets show (App Group container) and their buttons (App Intents) |
 | `Core/` | Swift package `MP3Core`: the logic ported from the Android app's Java (tags, library, matching, trash …). Foundation only, so it builds and its tests run on Linux too. Porting rules: `Core/PORTING.md` |
 | `vendor/mp3player` | The Android repo, pinned (submodule). Only its page is used |
 | `vendor/lame`, `LAME/` | LAME 3.100, the MP3 encoder for downloads (LGPL): `scripts/fetch-lame.sh` fetches its source (not committed), `LAME/config.h` is our build setting. The app's source is public, so anyone can rebuild it with another LAME |
@@ -37,3 +40,15 @@ and restore compatible with the Android app, crash reports). There's no download
 **Import MP3 files** (the ＋ button) opens the Files picker. You can also choose "Open in MP3 Player" from another
 app, or copy MP3s into *On My iPhone → MP3 Player → Music* with the Files app or with Finder on a Mac (iTunes on
 Windows).
+
+## Installing with SideStore
+
+Add the source `https://github.com/Beerndt-huh/mp3player-ios/releases/download/sidestore/source.json` in SideStore →
+Sources. Each release (a `v*` tag) builds the .ipa and updates the source.
+
+**Widgets** are an app extension. With a free Apple ID that costs one more app ID (10 a week); SideStore asks
+whether to keep the extension when it installs the app. The app and its widgets share an App Group, which SideStore
+renames for your Apple ID (the app finds the new name in its Info.plist, `ALTAppGroups`). If the widgets only say
+*Open MP3 Player*, the app was installed without the group: reinstall it and keep the extension.
+
+**Quick actions**: long-press the app icon for *Shuffle all*, *Favourites*, *Continue* and *Search*.

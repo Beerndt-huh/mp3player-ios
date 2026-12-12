@@ -30,10 +30,26 @@ final class AppInfo {
             Net.offline = a.bool(0)
             return nil
         }
-        bridge.on("takeShortcut") { _ in "" }                 // home-screen quick actions: phase 4
+        bridge.on("takeShortcut") { _ in QuickActions.take() }
+        bridge.on("haptic") { [unowned self] a in haptic(a.str(0)); return nil }
         bridge.on("newCrash") { _ in CrashNote.takeNew() }
         bridge.on("clearCrash") { _ in CrashNote.clear(); return nil }
         bridge.on("diagnostics") { [unowned self] _ in json(diagnostics()) }
+    }
+
+    private let impact = UIImpactFeedbackGenerator(style: .medium)
+    private let lightImpact = UIImpactFeedbackGenerator(style: .light)
+    private let selection = UISelectionFeedbackGenerator()
+
+    /// The page's haptic(kind): select (a long press picked a song), drag (picked up a queue row), tick (it moved)
+    private func haptic(_ kind: String) {
+        switch kind {
+        case "drag":
+            lightImpact.impactOccurred()
+            selection.prepare()                 // ticks follow
+        case "tick": selection.selectionChanged()
+        default: impact.impactOccurred()
+        }
     }
 
     private func diagnostics() -> [String: Any] {

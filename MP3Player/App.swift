@@ -7,6 +7,7 @@ import MP3Core
 @main
 struct MP3PlayerApp: App {
     @Environment(\.scenePhase) private var phase
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
         // background tasks must be registered before the app finishes launching
@@ -52,6 +53,7 @@ final class AppModel {
     let files: FilesService
     let downloads: DownloadService
     let app: AppInfo
+    let widgets: WidgetFeed
     lazy var page = WebViewController(bridge: bridge)
 
     private init() {
@@ -68,8 +70,10 @@ final class AppModel {
         sound = SoundService(bridge: bridge, player: player, library: library.lib)
         files = FilesService(bridge: bridge, library: library.lib, importer: importer)
         downloads = DownloadService(bridge: bridge, library: library.lib)
+        widgets = WidgetFeed(describe: { [unowned library] id in library.describe(id) })
         connectPlayer()
         library.onDelete = { [unowned self] id in player.forget(id) }
+        library.onEdited = { [unowned self] id in widgets.edited(id) }
         app.libraryCounts = { [unowned self] in library.libraryCounts() }
         library.plays = { [unowned self] id in stats.plays(id) }
         stats.listenBrainzToken = { [unowned self] in online.listenBrainzToken ?? "" }
@@ -80,7 +84,10 @@ final class AppModel {
 
     private func connectPlayer() {
         let p = player, b = bridge
-        p.onChange = { withQueue in b.call("__player", p.state(withQueue: withQueue)) }
+        p.onChange = { [unowned self] withQueue in
+            b.call("__player", p.state(withQueue: withQueue))
+            widgets.update(id: p.currentId, playing: p.playing)
+        }
         p.describe = { [unowned self] id in library.describe(id) }
         p.artwork = { id in CoverSchemeHandler.image(for: id, size: 720) }
         p.onListened = { [unowned self] id in library.played(id); stats.played(id) }
