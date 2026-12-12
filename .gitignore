@@ -7,3 +7,6 @@ build/
 xcuserdata/
 *.xcuserstate
 .DS_Store
+/Python/
+__pycache__/
+/vendor/lame/

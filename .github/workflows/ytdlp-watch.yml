@@ -1,0 +1,54 @@
+name: yt-dlp watch
+
+# YouTube changes often, and yt-dlp follows with a release. Every morning this looks for newer versions of the
+# downloader's packages (python/requirements.txt). When there are some, it pushes them on a branch, builds and tests
+# that branch (build.yml) and opens an issue, so GitHub tells you: merge the branch and tag a release
+# (git tag v1.x && git push --tags), and SideStore offers the update.
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Newer packages?
+        id: check
+        run: echo "changes=$(python3 scripts/check-python-updates.py)" >> "$GITHUB_OUTPUT"
+
+      - name: Branch, build and issue
+        if: steps.check.outputs.changes != ''
+        env:
+          CHANGES: ${{ steps.check.outputs.changes }}
+        run: |
+          TITLE="Downloader update: $CHANGES"
+          if gh issue list --state open --search "\"$TITLE\" in:title" --json title --jq '.[].title' | grep -qxF "$TITLE"; then
+            echo "already reported"; exit 0
+          fi
+          BRANCH="deps/yt-dlp-$(grep '^yt-dlp==' python/requirements.txt | cut -d= -f3)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git commit -qam "Downloader: $CHANGES"
+          git push -f origin "$BRANCH"
+          # pushes made with this token start no workflows, but a dispatch does
+          gh workflow run build.yml --ref "$BRANCH"
+          gh issue create --title "$TITLE" --body "$(cat <<BODY
+          New versions of the downloader's packages: **$CHANGES**.
+
+          They are on the branch \`$BRANCH\`, and its build and tests are running: https://github.com/$GITHUB_REPOSITORY/actions/workflows/build.yml?query=branch%3A${BRANCH//\//%2F}
+
+          To ship: open a pull request from \`$BRANCH\`, merge it when the build is green, then tag a release
+          (\`git tag v<next> && git push --tags\`). The release workflow publishes the .ipa and SideStore offers the update.
+          BODY
+          )"

@@ -73,9 +73,5 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
 
     /// Methods iOS has no feature for: they answer the way an empty feature does, so the page never waits.
     private func registerDefaults() {
-        let emptyList: Handler = { _ in "[]" }
-        // no downloader on iOS: the page does not call these, but answer anyway
-        on("dlJobs", emptyList)
-        on("takeSharedLink", { _ in "" })
     }
 }

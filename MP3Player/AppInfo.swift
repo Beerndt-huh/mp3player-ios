@@ -54,8 +54,18 @@ final class AppInfo {
         d["debug"] = true
         #endif
         if let crash = CrashNote.text() { d["crash"] = crash }
+        if let v = AppInfo.ytdlpVersion { d["ytdlp"] = v }
         return d
     }
+
+    /// The bundled yt-dlp's version, read from its files (asking Python would start it just for this).
+    static let ytdlpVersion: String? = {
+        let lib = Bundle.main.bundleURL.appendingPathComponent("python/lib")
+        guard let py = (try? FileManager.default.contentsOfDirectory(atPath: lib.path))?.first(where: { $0.hasPrefix("python3.") }),
+              let text = try? String(contentsOf: lib.appendingPathComponent("\(py)/site-packages/yt_dlp/version.py"), encoding: .utf8),
+              let line = text.split(separator: "\n").first(where: { $0.hasPrefix("__version__") }) else { return nil }
+        return line.split(separator: "'").dropFirst().first.map(String.init)
+    }()
 
     private func deviceModel() -> String {
         var s = utsname()

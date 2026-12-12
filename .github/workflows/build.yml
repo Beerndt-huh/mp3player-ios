@@ -27,8 +27,10 @@ jobs:
           submodules: true
           token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
 
-      - name: Generate the Xcode project
+      - name: Python and LAME for the downloader, and the Xcode project
         run: |
+          ./scripts/fetch-python.sh
+          ./scripts/fetch-lame.sh
           brew install xcodegen
           xcodegen generate
 
@@ -47,3 +49,55 @@ jobs:
       - name: Core tests on macOS too (Apple's Foundation)
         working-directory: Core
         run: swift test
+
+      # the downloader's proof of concept inside the app in a simulator: Python, HTTPS, WebKit, YouTube
+      - name: App tests in the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          ios = sorted((k for k in d if "iOS" in k), key=lambda k: [int(x) for x in k.split("iOS-")[1].split("-")])
+          print(next(x["udid"] for k in reversed(ios) for x in d[k] if x["name"].startswith("iPhone")))')
+          echo "simulator $UDID"
+          set +e
+          xcodebuild -project MP3Player.xcodeproj -scheme MP3Player -configuration Debug \
+            -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO test > test.log 2>&1
+          status=$?
+          set -e
+          # the tests' own output (versions, yt-dlp's log) and the results
+          grep -E "^(---- |  \| |[a-zA-Z]+: |Test Case|Test Suite|.*(error|warning): |\*\* TEST)" test.log | grep -v appintents || true
+          [ $status -eq 0 ] || { tail -n 40 test.log; exit $status; }
+
+  # an unsigned .ipa for SideStore (it signs the app with your Apple ID on the phone)
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
+
+      - name: Python and LAME for the downloader, and the Xcode project
+        run: |
+          ./scripts/fetch-python.sh
+          ./scripts/fetch-lame.sh
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build for iPhone (unsigned)
+        run: |
+          if ! xcodebuild -project MP3Player.xcodeproj -scheme MP3Player -configuration Release \
+               -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1; then
+            grep -E "(error|warning): " build.log | sort -u
+            tail -n 30 build.log
+            exit 1
+          fi
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/MP3Player.app Payload/
+          zip -qry MP3Player.ipa Payload
+          ls -lh MP3Player.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MP3Player-ipa
+          path: MP3Player.ipa
