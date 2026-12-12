@@ -2,6 +2,7 @@
 // in Info.plist (project.yml, UIApplicationShortcutItems); the page acts on them as on Android: it asks
 // takeShortcut() once its library is loaded, or when __checkShortcut is called.
 import UIKit
+import MP3Core
 
 @MainActor
 enum QuickActions {
