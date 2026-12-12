@@ -9,7 +9,8 @@ Work in progress: phases 1 (import, browse, play in the background), 2 (the audi
 equalizer, crossfade, normalisation, skip silence, A–B repeat, sleep timer) and 3 (online tags, covers and lyrics,
 listening stats and the year in review, scrobbling, release alerts, music folders, playlist export and import, backup
 and restore compatible with the Android app, crash reports), the downloader (yt-dlp in an embedded Python, MP3s
-made with LAME) and 4 (widgets, quick actions, haptics).
+made with LAME), 4 (widgets, quick actions, haptics) and 5 without CarPlay (Siri, the sleep timer in Control
+Center).
 
 ## Layout
 
@@ -52,3 +53,13 @@ renames for your Apple ID (the app finds the new name in its Info.plist, `ALTApp
 *Open MP3 Player*, the app was installed without the group: reinstall it and keep the extension.
 
 **Quick actions**: long-press the app icon for *Shuffle all*, *Favourites*, *Continue* and *Search*.
+
+**Siri** (App Shortcuts, no Siri entitlement needed): *Play music in MP3 Player*, *Play Neon Hearts in MP3 Player*
+(any artist), *Play the album Road Trip in MP3 Player*, *Play my favourites in MP3 Player*, *Find a song in MP3
+Player* (Siri asks what), *Start a sleep timer in MP3 Player*. They are also actions in the Shortcuts app. Siri
+learns the artist and album names when the app goes to the background.
+
+**Control Center** (iOS 18): *Sleep timer* turns a 30-minute timer on or off.
+
+**CarPlay** is not possible with SideStore: it needs an entitlement that Apple only grants to paid developer
+accounts on request, and a free Apple ID cannot sign it.

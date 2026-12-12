@@ -64,5 +64,38 @@ final class SurfacesTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: NowPlaying.coverFile!.path), "no cover, none left over")
         feed.update(id: nil, playing: false)
         XCTAssertEqual(NowPlaying.load(), NowPlaying())
+        // the sleep timer, for the Control Center switch
+        let in10min = Int(Date().timeIntervalSince1970 * 1000) + 600_000
+        feed.update(id: nil, playing: false, sleepAt: in10min)
+        XCTAssertEqual(NowPlaying.load()?.sleepAt, in10min)
+        XCTAssertEqual(NowPlaying.load()?.sleepOn, true)
+        feed.update(id: nil, playing: false, sleepSong: true)
+        XCTAssertEqual(NowPlaying.load()?.sleepOn, true)
+        feed.update(id: nil, playing: false)
+        XCTAssertEqual(NowPlaying.load()?.sleepOn, false)
+        XCTAssertEqual(NowPlaying(sleepAt: 1000).sleepOn, false, "a time that has passed")
+    }
+
+    func testStateFromAnOlderVersionStillReads() throws {
+        let old = #"{"id":"a.mp3","title":"Pulse","artist":"Neon Hearts","album":"","playing":true}"#
+        let s = try JSONDecoder().decode(NowPlaying.self, from: Data(old.utf8))
+        XCTAssertEqual(s, NowPlaying(id: "a.mp3", title: "Pulse", artist: "Neon Hearts", playing: true))
+    }
+
+    // MARK: Siri (phase 5)
+
+    func testSiriPhrasesAreThere() {
+        XCTAssertEqual(MP3PlayerShortcuts.appShortcuts.count, 6)
+    }
+
+    func testVoiceWithAnEmptyLibrarySaysSo() throws {
+        // the test app has no songs: nothing is played, and Siri says why
+        try XCTSkipUnless(AppModel.shared.library.lib.tracks().isEmpty, "this simulator has songs")
+        XCTAssertThrowsError(try Voice.play("")) { e in
+            XCTAssertEqual(String(localized: (e as? VoiceError)?.localizedStringResource ?? "x"),
+                           "There are no songs in MP3 Player yet")
+        }
+        XCTAssertThrowsError(try Voice.playFavourites())
+        XCTAssertTrue(Voice.artists().isEmpty)
     }
 }
