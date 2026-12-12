@@ -59,6 +59,7 @@ jobs:
           ios = sorted((k for k in d if "iOS" in k), key=lambda k: [int(x) for x in k.split("iOS-")[1].split("-")])
           print(next(x["udid"] for k in reversed(ios) for x in d[k] if x["name"].startswith("iPhone")))')
           echo "simulator $UDID"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
           set +e
           xcodebuild -project MP3Player.xcodeproj -scheme MP3Player -configuration Debug \
             -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO test > test.log 2>&1
@@ -67,6 +68,31 @@ jobs:
           # the tests' own output (versions, yt-dlp's log) and the results
           grep -E "^(---- |  \| |[a-zA-Z]+: |Test Case|Test Suite|.*(error|warning): |\*\* TEST)" test.log | grep -v appintents || true
           [ $status -eq 0 ] || { tail -n 40 test.log; exit $status; }
+
+      # the app with the sample songs from the Android repo, driven through its page: library, play, skip,
+      # crossfade, A–B, sleep timer, favourites, loudness (MP3PlayerTests/SmokeTests.swift). Screenshots → artifact.
+      - name: Smoke test with sample songs
+        run: |
+          command -v ffmpeg > /dev/null || brew install ffmpeg > /dev/null
+          python3 vendor/mp3player/tools/make-test-mp3s.py "$PWD/smoke/mp3s" > /dev/null
+          ls smoke/mp3s | wc -l
+          set +e
+          TEST_RUNNER_SMOKE_MP3S="$PWD/smoke/mp3s" TEST_RUNNER_SMOKE_OUT="$PWD/smoke/screenshots" \
+            xcodebuild -project MP3Player.xcodeproj -scheme MP3Player -configuration Debug \
+            -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO \
+            -only-testing:MP3PlayerTests/SmokeTests test-without-building > smoke.log 2>&1
+          status=$?
+          set -e
+          grep -E "^(Test Case|.*(error|warning): |\*\* TEST)" smoke.log | grep -v appintents || true
+          [ $status -eq 0 ] || { tail -n 60 smoke.log; exit $status; }
+          ls smoke/screenshots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screenshots
+          path: smoke/screenshots
+          if-no-files-found: ignore
 
   # an unsigned .ipa for SideStore (it signs the app with your Apple ID on the phone)
   ipa:
