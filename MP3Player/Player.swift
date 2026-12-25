@@ -984,6 +984,12 @@ final class Player {
     private var artworkFor: String?
     private var artworkItem: MPMediaItemArtwork?
 
+    /// The current song's cover changed: Now Playing reads it again.
+    func artworkChanged() {
+        artworkFor = nil
+        updateNowPlaying()
+    }
+
     private func updateNowPlaying(newSong: Bool = false) {
         guard let id = currentId else { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; return }
         let d = describe?(id)

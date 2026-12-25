@@ -336,4 +336,26 @@ struct JavaZip {
         u16(&b, v & 0xFFFF)
         u16(&b, (v >> 16) & 0xFFFF)
     }
+
+    func testPlaylistCoversTravelWithTheBackup() throws {
+        let jpg = Data([0xFF, 0xD8, 5, 0xFF, 0xD9])
+        let files = [
+            (Backup.PLAYLISTS, Data("[{\"id\":\"p1\",\"name\":\"Run\",\"items\":[],\"cover\":7}]".utf8)),
+            (Backup.PLAYLIST_COVERS + "p1.jpg", jpg),
+            (Backup.PLAYLIST_COVERS + "..%2Ftags.jpg", jpg),          // not a playlist id: never written
+        ]
+        let zip = root.appendingPathComponent("covers.zip")
+        try Backup.writeZip(zip, ["format": 1, "songs": 0], files, [], nil)
+
+        XCTAssertTrue(try Backup.readZip(zip, nil, nil).files.isEmpty, "peeking reads no covers")
+
+        let lib = Library(filesDir: try folder("files"))
+        lib.savePlaylists("[{\"id\":\"old\",\"name\":\"Old\",\"items\":[]}]")
+        XCTAssertTrue(lib.setPlaylistCover("old", jpg))
+        let r = try Backup.readZip(zip, lib.musicDir(), nil)
+        lib.savePlaylists(String(decoding: try XCTUnwrap(r.files[Backup.PLAYLISTS]), as: UTF8.self))
+        XCTAssertEqual(1, Backup.restorePlaylistCovers(lib, r.files))
+        XCTAssertEqual(jpg, try Data(contentsOf: try XCTUnwrap(lib.playlistCover("p1"))))
+        XCTAssertFalse(fm.fileExists(atPath: try XCTUnwrap(lib.playlistCover("old")).path), "the replaced playlists' covers are gone")
+    }
 }

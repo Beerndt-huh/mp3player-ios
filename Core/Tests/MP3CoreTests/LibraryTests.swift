@@ -360,4 +360,56 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual("AC_DC - Back in Black.mp3", Library.safeFileName("AC/DC - Back in Black.mp3"))
         XCTAssertEqual("What_ Why_", Library.safeFileName("What? Why*"))
     }
+
+    func testSetCoversPutsThePictureInAndTakesItOutKeepingTheTags() throws {
+        let old: [UInt8] = [0xFF, 0xD8, 1, 2, 3, 0xFF, 0xD9]
+        let b = TagBuilder(3)
+        b.text("TIT2", TagBuilder.LATIN1, "Ice Road")
+        b.text("TALB", TagBuilder.LATIN1, "Polar Nights")
+        b.picture(3, "", old)
+        try b.write(lib.musicDir().appendingPathComponent("a.mp3"), nil)
+        try song("b.mp3", "Snowblind", "Aurora Fields", "Polar Nights", "", 4, 0)
+        lib.scan()
+        XCTAssertFalse(try XCTUnwrap(lib.find("b.mp3")).hasCover)
+
+        let picked: [UInt8] = [0xFF, 0xD8, 9, 9, 9, 9, 0xFF, 0xD9]
+        let r = lib.setCovers(["a.mp3", "b.mp3", "gone.mp3"], picked)
+        XCTAssertEqual(2, r.saved)
+        XCTAssertEqual(["gone.mp3: Song not found"], r.errors)
+        for id in ["a.mp3", "b.mp3"] {
+            let t = try XCTUnwrap(lib.find(id))
+            XCTAssertEqual(picked, Id3.readCover(t.file), "the picked picture replaces the old one")
+            XCTAssertTrue(t.hasCover, "rescanned")
+        }
+        XCTAssertEqual("Ice Road", lib.find("a.mp3")?.title)
+        XCTAssertEqual("Aurora Fields", lib.find("b.mp3")?.artist)
+        XCTAssertEqual(4, lib.find("b.mp3")?.trackNo)
+
+        XCTAssertEqual(1, lib.setCovers(["a.mp3"], nil).saved)
+        let a = try XCTUnwrap(lib.find("a.mp3"))
+        XCTAssertNil(Id3.readCover(a.file), "removed")
+        XCTAssertFalse(a.hasCover)
+        XCTAssertEqual("Polar Nights", a.album)
+        XCTAssertEqual(2048, try audioLength(a.file))
+    }
+
+    func testPlaylistCoversAreKeptPerPlaylistAndDroppedWithIt() throws {
+        let jpg = Data([0xFF, 0xD8, 7, 0xFF, 0xD9])
+        lib.savePlaylists("[{\"id\":\"p1\",\"name\":\"Run\",\"items\":[]},{\"id\":\"p2\",\"name\":\"Calm\",\"items\":[]}]")
+        XCTAssertTrue(lib.setPlaylistCover("p1", jpg))
+        XCTAssertTrue(lib.setPlaylistCover("p2", jpg))
+        XCTAssertEqual(jpg, try Data(contentsOf: try XCTUnwrap(lib.playlistCover("p1"))))
+        XCTAssertNil(lib.playlistCover("../tags"), "not a plain id")
+        XCTAssertFalse(lib.setPlaylistCover("../tags", jpg))
+
+        lib.savePlaylists("[{\"id\":\"p1\",\"name\":\"Run\",\"items\":[]}]")      // "Calm" deleted
+        XCTAssertTrue(exists(try XCTUnwrap(lib.playlistCover("p1"))))
+        XCTAssertFalse(exists(try XCTUnwrap(lib.playlistCover("p2"))), "its cover goes with it")
+
+        XCTAssertTrue(lib.setPlaylistCover("p1", nil))
+        XCTAssertFalse(exists(try XCTUnwrap(lib.playlistCover("p1"))))
+        XCTAssertTrue(lib.setPlaylistCover("p1", nil), "removing a cover that is not there is fine")
+        lib.savePlaylists("not json")
+        XCTAssertEqual(1, lib.playlists().count, "invalid lists are refused")
+    }
 }

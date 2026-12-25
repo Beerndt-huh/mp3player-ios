@@ -83,6 +83,9 @@ public final class Library: @unchecked Sendable {
     private let dir: URL
     private let cacheFile: URL
     private let playlistFile: URL
+    /// Covers picked for playlists: `<id>.jpg` (not in any MP3). The same folder name in backups.
+    public static let PLAYLIST_COVERS = "playlist-covers"
+    private let playlistCoverDir: URL
     /// `synchronized` in Java; recursive because find() scans and rewrite() finds and scans.
     private let lock = NSRecursiveLock()
     private var tracksList: [Track] = []
@@ -100,6 +103,7 @@ public final class Library: @unchecked Sendable {
         try? Library.fm.createDirectory(at: stateDir, withIntermediateDirectories: true)
         cacheFile = stateDir.appendingPathComponent(Library.TAG_CACHE, isDirectory: false)
         playlistFile = stateDir.appendingPathComponent(Library.PLAYLISTS, isDirectory: false)
+        playlistCoverDir = stateDir.appendingPathComponent(Library.PLAYLIST_COVERS, isDirectory: true)
     }
 
     /// The Android layout: `<filesDir>/music`, `<filesDir>/tags.json`, `<filesDir>/playlists.json`.
@@ -334,6 +338,24 @@ public final class Library: @unchecked Sendable {
             Library.applyChange(&g, c)
             if let cover = cover { g.cover = cover }
         }, rescan)
+    }
+
+    /// Puts the picture (JPEG / PNG bytes) into every song as its front cover, or takes the cover out when cover is
+    /// nil; the other tags stay. One rescan at the end. Songs that are gone or cannot be written count as errors.
+    public func setCovers(_ ids: [String], _ cover: [UInt8]?) -> BatchResult {
+        lock.lock()
+        defer { lock.unlock() }
+        var r = BatchResult()
+        for id in ids {
+            if let err = rewrite(id, { g in g.cover = cover }, false) {
+                r.errors.append(id + ": " + err)
+            } else {
+                r.saved += 1
+            }
+        }
+        if r.saved > 0 { scan() }
+        Logs.i((cover == nil ? "cover removed from " : "cover set on ") + "\(r.saved) songs")
+        return r
     }
 
     /// Sets the fields named in c (strings trimmed, numbers >= 0); absent keys keep their value.
@@ -641,10 +663,50 @@ public final class Library: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         do {
-            _ = try Library.parseArray(json)     // validate
+            let all = try Library.parseArray(json)     // validate
             Library.writeFile(playlistFile, json)
+            dropUnusedPlaylistCovers(all)
         } catch {
             Logs.w("rejected invalid playlists JSON", error)
+        }
+    }
+
+    /// The cover file of a playlist (it may not exist), or nil for an id that is not a plain name.
+    public func playlistCover(_ id: String) -> URL? {
+        // [A-Za-z0-9_-]{1,64}, as on Android
+        let ok = !id.isEmpty && id.utf8.count <= 64 && id.utf8.allSatisfy { c in
+            (97...122).contains(c) || (65...90).contains(c) || (48...57).contains(c) || c == 95 || c == 45
+        }
+        return ok ? playlistCoverDir.appendingPathComponent(id + ".jpg", isDirectory: false) : nil
+    }
+
+    /// Stores a playlist's cover (a JPEG), or deletes it when jpg is nil. False if it could not be written.
+    @discardableResult
+    public func setPlaylistCover(_ id: String, _ jpg: Data?) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let f = playlistCover(id) else { return false }
+        guard let jpg else {
+            if !Library.fm.fileExists(atPath: f.path) { return true }
+            return (try? Library.fm.removeItem(at: f)) != nil
+        }
+        do {
+            try Library.fm.createDirectory(at: playlistCoverDir, withIntermediateDirectories: true)
+            try jpg.write(to: f, options: .atomic)
+            return true
+        } catch {
+            Logs.w("playlist cover \(id)", error)
+            return false
+        }
+    }
+
+    /// Covers of playlists that are no longer in the list are deleted.
+    private func dropUnusedPlaylistCovers(_ all: [Any]) {
+        guard let names = try? Library.fm.contentsOfDirectory(atPath: playlistCoverDir.path) else { return }
+        var keep = Set<String>()
+        for case let p as [String: Any] in all { keep.insert(Library.optString(p, "id", "") + ".jpg") }
+        for n in names where !keep.contains(n) {
+            try? Library.fm.removeItem(at: playlistCoverDir.appendingPathComponent(n, isDirectory: false))
         }
     }
 
