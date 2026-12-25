@@ -10,7 +10,7 @@ equalizer, crossfade, normalisation, skip silence, A–B repeat, sleep timer) an
 listening stats and the year in review, scrobbling, release alerts, music folders, playlist export and import, backup
 and restore compatible with the Android app, crash reports), the downloader (yt-dlp in an embedded Python, MP3s
 made with LAME), 4 (widgets, quick actions, haptics) and 5 without CarPlay (Siri, the sleep timer in Control
-Center).
+Center). Since then: your own covers for albums, songs and playlists, picked from the photo library.
 
 ## Screenshots
 

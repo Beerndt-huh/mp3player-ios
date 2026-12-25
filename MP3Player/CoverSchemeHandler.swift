@@ -1,4 +1,5 @@
-// Cover thumbnails for the page: mp3://cover/<size>/<encoded song id>, as Android's CoverProvider.
+// Cover thumbnails for the page: mp3://cover/<size>/<encoded song id>, as Android's CoverProvider, and the covers
+// picked for playlists: mp3://cover/pl/<playlist id> (CoverService).
 //
 // One square JPEG per album and size in Caches/covers. The picture comes from the song itself, else from
 // another song of its album. A ".none" marker remembers albums without any picture, so they are not read
@@ -18,6 +19,8 @@ final class CoverSchemeHandler: NSObject, WKURLSchemeHandler {
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var albums: [String: Album] = [:]
+    /// A playlist's cover file (Library.playlistCover), set by CoverService.
+    nonisolated(unsafe) static var playlistCover: ((String) -> URL?)?
     private static let work = DispatchQueue(label: "covers", qos: .userInitiated, attributes: .concurrent)
 
     /// Called by LibraryService after every scan.
@@ -80,6 +83,21 @@ final class CoverSchemeHandler: NSObject, WKURLSchemeHandler {
         return ok ? CoverColor.main(px) : nil  // little-endian ARGB words, like Android's getPixels
     }
 
+    /// A picture (JPEG, PNG, HEIC …) as a centre-cropped square JPEG no bigger than size; nil if unreadable.
+    static func jpeg(_ data: Data, size: Int) -> Data? {
+        guard let img = UIImage(data: data) else { return nil }
+        // the photo's orientation is drawn into the pixels first, so the crop sees the picture the right way up
+        var upright = img
+        if img.imageOrientation != .up {
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1                                    // pixels, not the screen's 2× / 3×
+            upright = UIGraphicsImageRenderer(size: img.size, format: format).image { _ in
+                img.draw(in: CGRect(origin: .zero, size: img.size))
+            }
+        }
+        return square(upright, size)?.jpegData(compressionQuality: 0.88)
+    }
+
     /// Centre-cropped square, no bigger than size.
     private static func square(_ img: UIImage, _ size: Int) -> UIImage? {
         guard let cg = img.cgImage else { return nil }
@@ -118,7 +136,14 @@ final class CoverSchemeHandler: NSObject, WKURLSchemeHandler {
         let id = parts.count > 1 ? (parts[1].removingPercentEncoding ?? parts[1]) : ""
         let key = ObjectIdentifier(task)
         Self.work.async {
-            let file = url.host == "cover" ? Self.thumb(id, size: size) : nil
+            let file: URL?
+            if url.host != "cover" {
+                file = nil
+            } else if parts.first == "pl" {                     // a playlist's own cover
+                file = Self.playlistCover?(id).flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+            } else {
+                file = Self.thumb(id, size: size)
+            }
             let data = file.flatMap { try? Data(contentsOf: $0) }
             DispatchQueue.main.async {
                 guard self.stopped.remove(key) == nil else { return }

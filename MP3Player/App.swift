@@ -52,6 +52,7 @@ final class AppModel {
     let online: OnlineService
     let files: FilesService
     let downloads: DownloadService
+    let covers: CoverService
     let app: AppInfo
     let widgets: WidgetFeed
     lazy var page = WebViewController(bridge: bridge)
@@ -70,10 +71,14 @@ final class AppModel {
         sound = SoundService(bridge: bridge, player: player, library: library.lib)
         files = FilesService(bridge: bridge, library: library.lib, importer: importer)
         downloads = DownloadService(bridge: bridge, library: library.lib)
+        covers = CoverService(bridge: bridge, library: library.lib)
         widgets = WidgetFeed(describe: { [unowned library] id in library.describe(id) })
         connectPlayer()
         library.onDelete = { [unowned self] id in player.forget(id) }
         library.onEdited = { [unowned self] id in widgets.edited(id) }
+        // a new cover (picked, or found online): lock screen and widgets show it at once
+        covers.onChanged = { [unowned self] ids in coversChanged(ids) }
+        online.onTagsChanged = { [unowned self] ids in coversChanged(ids) }
         app.libraryCounts = { [unowned self] in library.libraryCounts() }
         library.plays = { [unowned self] id in stats.plays(id) }
         stats.listenBrainzToken = { [unowned self] in online.listenBrainzToken ?? "" }
@@ -82,6 +87,11 @@ final class AppModel {
         files.scanAtStart()
         // Siri learns the artist and album names (Voice.swift)
         Task { @MainActor in Voice.refresh() }
+    }
+
+    private func coversChanged(_ ids: [String]) {
+        ids.forEach { widgets.edited($0) }
+        if let id = player.currentId, ids.contains(id) { player.artworkChanged() }
     }
 
     private func connectPlayer() {

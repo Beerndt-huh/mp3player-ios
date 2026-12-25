@@ -1,6 +1,7 @@
 // Port of Backup.java.
 // Backup file (a zip): backup.json first (format, date, counts and the stored settings: listening stats,
-// favourites, release alerts, sound, history), then playlists.json and, if asked for, the songs under music/.
+// favourites, release alerts, sound, history), then playlists.json, the covers picked for playlists
+// (playlist-covers/) and, if asked for, the songs under music/.
 // Restoring replaces those settings and the playlists and adds the songs that are not in the library yet.
 // Not included: the play queue, music folder permissions (they belong to this phone) and caches.
 //
@@ -18,6 +19,8 @@ public enum Backup {
     public static let MANIFEST = "backup.json"
     public static let PLAYLISTS = "playlists.json"
     public static let MUSIC = "music/"
+    /// Covers picked for playlists: playlist-covers/<id>.jpg (older backups have none; older apps skip them).
+    public static let PLAYLIST_COVERS = Library.PLAYLIST_COVERS + "/"
     /// Preferences files that go into a backup (ListenLog and ArtistStats share "stats"; "releases" is
     /// ReleaseChecker's, then AudioFx.PREFS and History.PREFS).
     public static let PREFS = ["stats", "favourites", "releases", AudioFx.PREFS, History.PREFS]
@@ -212,6 +215,8 @@ public enum Backup {
                 r.songsAdded += 1
             } else if name == PLAYLISTS {
                 r.files[name] = try readAll(z, e, 16 << 20)
+            } else if name.hasPrefix(PLAYLIST_COVERS) && name.hasSuffix(".jpg") {
+                r.files[name] = try readAll(z, e, 8 << 20)
             }
         }
         if r.manifest == nil { throw Id3.IOError("not a backup of this app") }
@@ -264,7 +269,12 @@ public enum Backup {
             "songs": music.count, "librarySongs": tracks.count, "playlists": pls.count,
             "favourites": Favourites(stateDir).list().count, "prefs": prefs,
         ]
-        try writeZip(dest, manifest, [(PLAYLISTS, Data(lib.playlistsJson().utf8))], music, p)
+        var files = [(PLAYLISTS, Data(lib.playlistsJson().utf8))]
+        for case let pl as [String: Any] in pls {
+            let id = Library.optString(pl, "id", "")
+            if let f = lib.playlistCover(id), let d = try? Data(contentsOf: f) { files.append((PLAYLIST_COVERS + id + ".jpg", d)) }
+        }
+        try writeZip(dest, manifest, files, music, p)
         Logs.i("backup written: \(music.count) songs")
         return ["songs": music.count, "playlists": pls.count]
     }
@@ -274,6 +284,17 @@ public enum Backup {
         guard var m = try readZip(src, nil, nil).manifest else { throw Id3.IOError("not a backup of this app") }
         m.removeValue(forKey: "prefs")
         return m
+    }
+
+    /// Puts the playlist covers of a backup in place (names that are not a plain playlist id are skipped).
+    @discardableResult
+    public static func restorePlaylistCovers(_ lib: Library, _ files: [String: Data]) -> Int {
+        var n = 0
+        for (name, data) in files where name.hasPrefix(PLAYLIST_COVERS) && name.hasSuffix(".jpg") {
+            let id = String(name.dropFirst(PLAYLIST_COVERS.count).dropLast(4))
+            if lib.setPlaylistCover(id, data) { n += 1 }
+        }
+        return n
     }
 
     /// Restores a backup into this app: songs into the library's folder, the settings into stateDir, the playlists.
@@ -289,7 +310,10 @@ public enum Backup {
             guard let s = Library.jsonText(putPrefs(typed)) else { continue }
             try Data(s.utf8).write(to: f, options: .atomic)
         }
-        if let pl = r.files[PLAYLISTS] { lib.savePlaylists(String(decoding: pl, as: UTF8.self)) }
+        if let pl = r.files[PLAYLISTS] {
+            lib.savePlaylists(String(decoding: pl, as: UTF8.self))     // also drops covers of playlists not kept
+            restorePlaylistCovers(lib, r.files)
+        }
         lib.scan()
         Logs.i("backup restored: \(r.songsAdded) songs added, \(r.songsSkipped) already there")
         return ["songsAdded": r.songsAdded, "songsSkipped": r.songsSkipped, "playlists": lib.playlists().count]
